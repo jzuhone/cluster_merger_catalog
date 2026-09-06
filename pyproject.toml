@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gcmc"
+version = "2.0"
+description = "Static site generator for the Galaxy Cluster Merger Catalog"
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "BSD-3-Clause"}
+authors = [{name = "John ZuHone"}]
+dependencies = [
+    "Jinja2>=3.0",
+    "Markdown>=3.3",
+]
+
+[project.optional-dependencies]
+# Only needed for the one-time migration off Girder.
+migrate = ["girder-client"]
+dev = ["pytest"]
+
+[project.urls]
+Homepage = "https://gcmc.hub.yt"
+Source = "https://github.com/jzuhone/cluster_merger_catalog"
+
+[tool.setuptools.packages.find]
+include = ["gcmc*"]
+
+[tool.setuptools.package-data]
+gcmc = ["sets/*.txt"]

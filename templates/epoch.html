@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block breadcrumbs %}
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="{{ base_path }}/simulations.html">Simulations</a> &rsaquo;
+  <a href="{{ base_path }}/{{ set.name }}/index.html">{{ set.title }}</a> &rsaquo;
+  <a href="{{ base_path }}/{{ set.name }}/{{ sim.slug }}/index.html">{{ sim.name }}</a> &rsaquo;
+  <span>{{ label }}</span>
+</nav>
+{% endblock %}
+{% block content %}
+<article class="prose">
+  <h1>{{ sim.name }}: {{ label }}</h1>
+
+  <nav class="pager" aria-label="{{ sim.cat_type|capitalize }}">
+    {% if prev %}
+    <a class="btn" href="{{ base_path }}/{{ set.name }}/{{ sim.slug }}/{{ prev }}.html">&#10094; Previous {{ sim.cat_type }}</a>
+    {% else %}<span class="btn disabled">&#10094; Previous {{ sim.cat_type }}</span>{% endif %}
+    <a class="btn" href="{{ base_path }}/{{ set.name }}/{{ sim.slug }}/index.html">All {{ sim.cat_type }}s</a>
+    {% if next %}
+    <a class="btn" href="{{ base_path }}/{{ set.name }}/{{ sim.slug }}/{{ next }}.html">Next {{ sim.cat_type }} &#10095;</a>
+    {% else %}<span class="btn disabled">Next {{ sim.cat_type }} &#10095;</span>{% endif %}
+  </nav>
+
+  <div class="controls">
+    <label class="control-label" for="axis-select">Line of sight</label>
+    <select id="axis-select">
+      {% for axis in sim.proj_axes %}
+      <option value="{{ axis }}"{% if axis == default_axis %} selected{% endif %}>{{ axis }}-axis</option>
+      {% endfor %}
+    </select>
+    <span class="muted">changes the images and file links below</span>
+  </div>
+
+  <p class="note">Images shown here are typically zoomed in; the FITS files usually
+     span the original simulation domain or a large portion of it. Click any image
+     to enlarge it.</p>
+
+  {% if variants %}
+  <h2>The same {{ sim.cat_type }} with different input physics</h2>
+  <ul>
+    {% for v in variants %}
+    <li><a href="{{ base_path }}/{{ set.name }}/{{ v.slug }}/{{ fileno }}.html">{{ v.name }}: {{ label }}</a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if halo %}
+  <h2>Halo information</h2>
+  <dl class="facts">
+    {% for key, value in halo.items() %}
+    <div><dt>{{ key }}</dt><dd>{{ value }}</dd></div>
+    {% endfor %}
+  </dl>
+  {% endif %}
+
+  {% for itype in itypes %}
+  <section class="itype" id="section-{{ itype.name }}">
+    <h2>{{ itype.title }}</h2>
+
+    {% if itype.fields %}
+    <p>The {{ itype.name }} FITS file contains the following fields:</p>
+    <table class="fields">
+      <thead><tr><th>Extension</th><th>Description</th></tr></thead>
+      <tbody>
+        {% for field, description in itype.fields.items() %}
+        <tr><td><code>{{ field }}</code></td><td>{{ description }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% elif itype.name == 'galaxies' %}
+    <p>The galaxies FITS file contains positions, velocities, IDs, and original halo
+       information for a set of galaxy particles.</p>
+    {% elif itype.name == 'cxo_evt' %}
+    <p>A <em>Chandra</em> ACIS-I X-ray event list, 50 ks exposure.</p>
+    {% endif %}
+
+    <ul class="downloads" data-itype="{{ itype.name }}">
+      <li><a class="dl-fits" href="#">FITS file</a></li>
+      {% if itype.name == 'galaxies' %}
+      <li><a class="dl-region" href="#">ds9 region file</a></li>
+      {% endif %}
+      {% if itype.js9 %}
+      <li><a class="dl-js9" href="#js9">Open in JS9 below</a></li>
+      {% endif %}
+      {% if itype.name == 'cxo_evt' %}
+      <li><a href="{{ base_path }}/static/files/acisi_rmfs.tar.gz">Response files</a></li>
+      {% endif %}
+    </ul>
+
+    <div class="gallery">
+      {% for field, display in itype.images_display %}
+      <figure>
+        <figcaption>{{ display }}</figcaption>
+        <button type="button" class="zoom" data-itype="{{ itype.name }}" data-field="{{ field }}">
+          <img data-itype="{{ itype.name }}" data-field="{{ field }}" alt="{{ display }}"
+               loading="lazy" width="450" height="450">
+        </button>
+      </figure>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+
+  <h2>Download this {{ sim.cat_type }}</h2>
+  <p>{{ n_files }} files{% if size %}, {{ size }} total{% endif %}, covering every
+     line of sight and field listed above.</p>
+  <ul>
+    <li><a href="{{ base_path }}/{{ set.name }}/{{ sim.slug }}/{{ fileno }}.files.txt">files.txt</a>
+        &mdash; every download URL for this {{ sim.cat_type }}, one per line</li>
+  </ul>
+  <pre><code>curl -sL {{ site_url }}{{ base_path }}/{{ set.name }}/{{ sim.slug }}/{{ fileno }}.files.txt | xargs -P4 -n1 curl -sfOL
+
+# or, to mirror the directory structure:
+rclone copy gcmc:{{ set.name }}/{{ sim.path_parts|join('/') }}/{{ fileno }} ./{{ fileno }}</code></pre>
+
+  <h2 id="js9">JS9 viewer</h2>
+  <p>Use the links above to load a FITS file, then the menu below to switch between the
+     extensions in the file.</p>
+  <div class="js9-wrap">
+    <label class="control-label" for="js9-ext">Extension</label>
+    <select id="js9-ext" disabled></select>
+    <div class="JS9Menubar" data-width="100%"></div>
+    <div class="JS9" data-width="100%" data-height="512px"></div>
+    <div class="JS9Colorbar"></div>
+  </div>
+</article>
+
+<dialog id="lightbox">
+  <button type="button" class="lightbox-close" aria-label="Close">&times;</button>
+  <img alt="">
+  <p class="lightbox-caption"></p>
+</dialog>
+{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ js9_url }}/js9support.css">
+<link rel="stylesheet" href="{{ js9_url }}/js9.css">
+{% endblock %}
+
+{% block scripts %}
+<script id="epoch-data" type="application/json">{{ page_data|tojson }}</script>
+<script defer src="{{ js9_url }}/js9support.min.js"></script>
+<script defer src="{{ js9_url }}/js9.min.js"></script>
+<script defer src="{{ js9_url }}/js9plugins.js"></script>
+<script defer src="{{ base_path }}/static/js/epoch.js"></script>
+{% endblock %}

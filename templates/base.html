@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block page_title %}{{ title }} &middot; Galaxy Cluster Merger Catalog{% endblock %}</title>
+<link rel="stylesheet" href="{{ base_path }}/static/css/gcmc.css">
+<link rel="icon" href="{{ base_path }}/static/images/gcmc_logo.png">
+{% block head %}{% endblock %}
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <a class="brand" href="{{ base_path }}/index.html">
+    <img src="{{ base_path }}/static/images/gcmc_logo.png" alt="">
+    <span>Galaxy Cluster Merger Catalog</span>
+  </a>
+  <nav aria-label="Main">
+    {% for href, label in nav %}
+    <a href="{{ base_path }}/{{ href }}"{% if href == page_url %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+</header>
+
+<main id="main">
+{% block breadcrumbs %}{% endblock %}
+{% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">
+  <p>
+    Data released under
+    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+    Source and issue tracker on
+    <a href="https://github.com/jzuhone/cluster_merger_catalog">GitHub</a>.
+  </p>
+</footer>
+
+<script>
+window.MathJax = {
+  tex: {inlineMath: [['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']]},
+  options: {skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']}
+};
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
+<script defer src="{{ base_path }}/static/js/gcmc.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

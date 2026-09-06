@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block breadcrumbs %}
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="{{ base_path }}/simulations.html">Simulations</a> &rsaquo;
+  <span>{{ set.title }}</span>
+</nav>
+{% endblock %}
+{% block content %}
+<article class="prose">
+  <h1>{{ set.title }}</h1>
+
+  <dl class="facts">
+    <div><dt>Code</dt><dd>{{ set.code }}</dd></div>
+    <div><dt>Simulation type</dt><dd>{{ set.sim_type }}</dd></div>
+    <div><dt>Box size</dt><dd>\(L\) = {{ set.box_size }}</dd></div>
+    <div><dt>Finest cell size</dt><dd>\(\Delta{x}_{\rm min}\) = {{ set.cell_size }}</dd></div>
+    {% if set.primary_mass %}
+    <div><dt>Primary cluster mass</dt><dd>\({{ set.primary_mass }}\)</dd></div>
+    {% endif %}
+    <div><dt>Simulations</dt><dd>{{ set.sims|length }}</dd></div>
+    {% if total_size %}
+    <div><dt>Total data</dt><dd>{{ total_size }}</dd></div>
+    {% endif %}
+  </dl>
+
+  {% if set.journals %}
+  <h2>Relevant papers</h2>
+  <ul>
+    {% for citation, url in set.journals %}
+    <li><a href="{{ url }}">{{ citation }}</a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if set.notes %}
+  <h2>Notes</h2>
+  <ul>
+    {% for note in set.notes %}
+    <li>{{ note|markdown|safe }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  <h2>Cosmology</h2>
+  {% if set.cosmo_warning %}
+  <p class="note">For non-cosmological simulations such as these, a cosmology and redshift
+     are assumed for the purposes of calculating distance- and redshift-dependent
+     quantities.</p>
+  {% endif %}
+  <ul>
+    <li>\(\Lambda{\rm CDM}\) cosmology</li>
+    <li>\(H_0 = {{ set.cosmo.hubble }}~{\rm km~s^{-1}~Mpc^{-1}}\)</li>
+    <li>\(\Omega_m = {{ set.cosmo.omega_m }}\)</li>
+    <li>\(\Omega_\Lambda = {{ set.cosmo.omega_l }}\)</li>
+    {% if set.cosmo.omega_b is not none %}<li>\(\Omega_b = {{ set.cosmo.omega_b }}\)</li>{% endif %}
+    {% if set.cosmo.sigma8 is not none %}<li>\(\sigma_8 = {{ set.cosmo.sigma8 }}\)</li>{% endif %}
+    {% if set.cosmo_warning %}<li>\(z = {{ set.redshift }}\) for all epochs</li>{% endif %}
+  </ul>
+
+  <h2>Simulations</h2>
+  {% if set.sim_notes %}{{ set.sim_notes|markdown|safe }}{% endif %}
+  <div class="card-grid">
+    {% for sim in set.sims.values() %}
+    <a class="card" href="{{ base_path }}/{{ set.name }}/{{ sim.slug }}/index.html">
+      <h3>{{ sim.name }}</h3>
+      <p>{{ sim.filenos|length }}
+         {{ 'epochs' if sim.cat_type == 'epoch' else 'halos' }} &middot;
+         projected along {{ sim.proj_axes|join(', ') }}</p>
+    </a>
+    {% endfor %}
+  </div>
+
+  {% if set.acks %}
+  <h2>Acknowledgements</h2>
+  {{ set.acks|markdown|safe }}
+  {% endif %}
+</article>
+{% endblock %}

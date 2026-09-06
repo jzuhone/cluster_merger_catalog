@@ -1,15 +1,10 @@
-.idea
-build
-syntax: glob
-js9/*
-source/sloshing/*
-source/fiducial/*
-source/virgo/*
-source/sloshing_magnetic/*
-source/omega500/*
+build/
 *.pyc
+__pycache__/
+*.egg-info/
+.idea
+.venv/
 paper/ms.aux
-paper/ms.pdf
 paper/ms.out
 paper/ms.log
 paper/msNotes.bib
