@@ -9,3 +9,5 @@ paper/ms.out
 paper/ms.log
 paper/msNotes.bib
 paper/*.pdf
+upload/
+.ipynb_checkpoints/

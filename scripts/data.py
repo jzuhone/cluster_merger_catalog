@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Inspect the catalog's data store.
+"""Inspect the catalog's data store, and build the index published alongside it.
 
-Two subcommands, both of which take a ``--source`` that is either a local
-directory or an rclone remote (anything containing a colon, e.g. ``gcmc:``)::
+``manifest`` and ``check`` take a ``--source`` that is either a local directory
+or an rclone remote (anything containing a colon, e.g. ``gcmc:``)::
 
     # Write the size manifest the website reads.
     python scripts/data.py manifest --source /data/gcmc -o manifest.json
@@ -14,6 +14,13 @@ directory or an rclone remote (anything containing a colon, e.g. ``gcmc:``)::
 ``check`` reports files the definitions expect but the store does not have
 (broken links on the website) and files the store has that nothing references
 (usually stale, and safe to delete once confirmed).
+
+``index`` needs no data at all -- it derives the Parquet index from the
+simulation definitions, laid out under the output directory exactly as it
+should be uploaded::
+
+    python scripts/data.py index -o ./upload
+    aws s3 sync ./upload/metadata s3://BUCKET/metadata
 """
 
 import argparse
@@ -120,6 +127,22 @@ def cmd_check(args) -> int:
     return 1 if missing else 0
 
 
+def cmd_index(args) -> int:
+    # Imported here so that `manifest` and `check` keep working without pyarrow.
+    import pyarrow.parquet as pq                                    # noqa: E402
+
+    from gcmc import index                                          # noqa: E402
+
+    written = index.write_index(args.output_dir)
+    for name in index.TABLES:
+        path = written[name]
+        table = pq.read_metadata(path)
+        print("%-12s %7d rows  %8s  %s"
+              % (name, table.num_rows, storage.format_size(os.path.getsize(path)),
+                 os.path.relpath(path, args.output_dir)))
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -138,6 +161,13 @@ def main(argv=None) -> int:
     p_check.add_argument("--limit", type=int, default=20,
                          help="how many paths to print per category (default: 20)")
     p_check.set_defaults(func=cmd_check)
+
+    p_index = subparsers.add_parser(
+        "index", help="build the Parquet index from the simulation definitions")
+    p_index.add_argument("-o", "--output-dir", default="upload",
+                         help="directory to write the index into, laid out as "
+                              "it should be uploaded (default: upload)")
+    p_index.set_defaults(func=cmd_index)
 
     args = parser.parse_args(argv)
     return args.func(args)

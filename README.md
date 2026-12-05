@@ -76,6 +76,7 @@ a remote named `gcmc` once, then:
 make upload FROM=/data/gcmc          # rclone sync, resumable and checksummed
 make check-data                      # what is missing, what is unreferenced
 make manifest                        # regenerate manifest.json, then commit it
+make index                           # build metadata/*.parquet, then upload it
 ```
 
 `manifest.json` holds only aggregate byte counts per simulation and per epoch — a few
@@ -86,6 +87,22 @@ Instead of server-generated ZIP archives, every simulation and epoch page publis
 `files.txt` of download URLs, usable with `wget -i`, `xargs curl`, or rclone. That is
 resumable, parallelizable, and does not hit the 4 GB limits that made large archives
 awkward to unpack.
+
+### The published index
+
+`make index` writes three Parquet tables to `upload/metadata/`, derived entirely from the
+simulation definitions — no data needs to exist to build them:
+
+| Table | One row per | Size |
+| --- | --- | --- |
+| `files.parquet` | object in the store | ~140 KB for 42,801 rows |
+| `simulations.parquet` | simulation | ~8 KB |
+| `fields.parquet` | field name (the data dictionary) | ~3 KB |
+
+They exist so that a user can find the keys they want with one `GetObject` instead of
+paging through a bucket of tens of thousands of small objects. `gcmc/index.py` and
+`gcmc/storage.py` are kept in agreement by a test that asserts the index lists exactly the
+keys the site links to.
 
 ### Migrating off Girder
 
@@ -100,14 +117,30 @@ make upload FROM=/data/gcmc
 make manifest && git commit -m "Update manifest" manifest.json
 ```
 
-### A note on storage cost
+### AWS Open Data Sponsorship Program
 
-At 10–50 TB, Cloudflare R2 runs roughly $150–750/month, with no egress charges. Before
-committing to that, it is worth applying to the
+The catalog has been accepted into the
 [AWS Open Data Sponsorship Program](https://aws.amazon.com/opendata/open-data-sponsorship-program/),
-which hosts public scientific datasets at this scale for free and is a good fit for a
-citable, CC BY catalog. Either way the switch is one environment variable, because nothing
-in the site hardcodes a storage provider.
+which covers storage and egress for public scientific datasets at this scale. That decides
+the layout: the program's bucket guidance asks for a few top-level prefixes, so object keys
+are `data/<set>/<simulation>/<epoch>/<file>`, with the index under `metadata/` and a
+`README.txt` at the root. Filenames themselves are unchanged.
+
+Two things worth knowing about the program before the upload:
+
+* The sponsored AWS account may use **S3 and nothing else** without prior authorization, so
+  a CDN in front of the bucket is not available there. The site can link to the bucket's
+  own HTTPS endpoint, which is a `GCMC_DATA_URL` change and nothing more.
+* The bucket itself is created from the program's CloudFormation template, late in
+  onboarding. Everything in this repository that touches storage is therefore written
+  against the key layout rather than against a bucket name.
+
+`notebooks/get-to-know-a-dataset.ipynb` is the tutorial the program requires, following
+[their template](https://github.com/awslabs/open-data-docs/tree/main/get-to-know-a-dataset).
+Because it had to be written before the bucket existed, `scripts/mock_bucket.py` serves a
+stand-in with the real key layout and synthetic files, and `tests/test_notebook.py` runs
+every cell of the notebook against it. The notebook's bucket name is a single placeholder
+constant; a test fails if it is ever committed with anything else.
 
 ## Deploying
 

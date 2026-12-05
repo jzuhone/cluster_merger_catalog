@@ -8,14 +8,20 @@ Instead, object keys are derived from the simulation definitions. A file's URL i
 its key appended to a base URL, so the build needs no network access, and moving
 the data to a different bucket or provider is a one-line configuration change.
 
-Layout, which is the same as the old Girder folder hierarchy::
+Layout. Filenames are unchanged from the old Girder hierarchy, but the whole
+tree now sits under a top-level ``data/`` prefix, which is what the AWS Open
+Data Sponsorship Program's bucket layout guidance asks for: a few top-level
+prefixes, so that metadata and documentation can be added later without moving
+any data object::
 
-    <set>/<sim path...>/<fileno>/<filename>
+    README.txt
+    metadata/<table>.parquet
+    data/<set>/<sim path...>/<fileno>/<filename>
 
 For example::
 
-    fiducial/1to1_b0/0190/fiducial_1to1_b0_hdf5_plt_cnt_0190_proj_z.fits
-    omega500/non_radiative/1.0005/00001/a1.0005_cl00001_slice_x_density.png
+    data/fiducial/1to1_b0/0190/fiducial_1to1_b0_hdf5_plt_cnt_0190_proj_z.fits
+    data/omega500/non_radiative/1.0005/00001/a1.0005_cl00001_slice_x_density.png
 """
 
 import os
@@ -35,6 +41,13 @@ SITE_URL = os.environ.get("GCMC_SITE_URL", "https://gcmc.hub.yt").rstrip("/")
 #: "/js9" to serve a vendored copy instead of the one at js9.si.edu.
 JS9_URL = os.environ.get("GCMC_JS9_URL", "https://js9.si.edu/js9/dev").rstrip("/")
 
+#: Top-level prefix holding every data object. Set GCMC_DATA_PREFIX to the empty
+#: string to put the simulation sets back at the root of the bucket.
+DATA_PREFIX = os.environ.get("GCMC_DATA_PREFIX", "data").strip("/")
+
+#: Top-level prefix holding the Parquet index described in gcmc/index.py.
+METADATA_PREFIX = os.environ.get("GCMC_METADATA_PREFIX", "metadata").strip("/")
+
 
 def basename(sim, fileno: str, itype: str, axis: str, filespec: str) -> str:
     """The filename stem shared by one epoch's FITS file and its rendered images."""
@@ -47,7 +60,16 @@ def basename(sim, fileno: str, itype: str, axis: str, filespec: str) -> str:
 
 def key(sim, fileno: str, filename: str) -> str:
     """The object key for one file belonging to a given simulation and epoch."""
-    return "/".join([sim.set_name, *sim.path_parts, fileno, filename])
+    parts = [sim.set_name, *sim.path_parts, fileno, filename]
+    if DATA_PREFIX:
+        parts.insert(0, DATA_PREFIX)
+    return "/".join(parts)
+
+
+def index_key(table: str) -> str:
+    """The object key of one Parquet table of the catalog index."""
+    name = "%s.parquet" % table
+    return "%s/%s" % (METADATA_PREFIX, name) if METADATA_PREFIX else name
 
 
 def url(path: str) -> str:

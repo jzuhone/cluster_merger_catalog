@@ -3,6 +3,8 @@ OUTPUT ?= build
 PORT   ?= 8000
 # Local data directory or rclone remote, for the data targets.
 SOURCE ?= gcmc:
+# Staging directory for things built locally and then uploaded, such as the index.
+UPLOAD ?= upload
 
 .PHONY: help
 help:
@@ -14,11 +16,13 @@ help:
 	@echo "Data (SOURCE=$(SOURCE))"
 	@echo "  make manifest      regenerate manifest.json with data sizes"
 	@echo "  make check-data    verify the data store against the definitions"
+	@echo "  make index         build the Parquet index into $(UPLOAD)/metadata/"
 	@echo "  make upload FROM=  upload a local data directory to SOURCE"
 	@echo ""
 	@echo "Development"
 	@echo "  make install       install build dependencies"
 	@echo "  make test          run the test suite"
+	@echo "  make mock          serve a stand-in bucket for the tutorial notebook"
 
 .PHONY: install
 install:
@@ -44,6 +48,14 @@ manifest:
 .PHONY: check-data
 check-data:
 	$(PYTHON) scripts/data.py check --source $(SOURCE)
+
+.PHONY: index
+index:
+	$(PYTHON) scripts/data.py index -o $(UPLOAD)
+
+.PHONY: mock
+mock:
+	$(PYTHON) scripts/mock_bucket.py serve
 
 .PHONY: upload
 upload:

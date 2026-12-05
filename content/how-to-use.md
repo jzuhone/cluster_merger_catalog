@@ -54,34 +54,65 @@ wget -i https://gcmc.hub.yt/fiducial/1to3_b1/files.txt
 
 For large transfers, [rclone](https://rclone.org) is the better tool, since it retries,
 resumes, and verifies checksums. Configure a remote pointing at the catalog's public
-bucket once:
+bucket once — leaving the credentials empty makes rclone send unsigned requests, which is
+what a public bucket wants:
 
 ```
 rclone config create gcmc s3 \
-    provider=Cloudflare \
-    endpoint=https://data.gcmc.hub.yt \
-    no_check_bucket=true
+    provider=AWS \
+    region=us-west-2 \
+    access_key_id= secret_access_key=
 ```
 
 Then copy any part of the hierarchy, which is laid out as
-`<set>/<simulation>/<epoch>/`:
+`data/<set>/<simulation>/<epoch>/`:
 
 ```
-rclone copy -P gcmc:fiducial/1to3_b1/0190 ./0190       # one epoch
-rclone copy -P gcmc:fiducial/1to3_b1     ./1to3_b1     # one simulation
-rclone copy -P gcmc:fiducial             ./fiducial    # a whole set
+rclone copy -P gcmc:BUCKET/data/fiducial/1to3_b1/0190 ./0190      # one epoch
+rclone copy -P gcmc:BUCKET/data/fiducial/1to3_b1     ./1to3_b1    # one simulation
+rclone copy -P gcmc:BUCKET/data/fiducial             ./fiducial   # a whole set
+```
+
+The AWS CLI does the same thing, and `--no-sign-request` is the equivalent of the empty
+credentials above:
+
+```
+aws s3 sync --no-sign-request s3://BUCKET/data/fiducial/1to3_b1/0190 ./0190
 ```
 
 Because filenames are predictable, you can also construct URLs yourself. A file is always
 at:
 
 ```
-https://data.gcmc.hub.yt/<set>/<simulation>/<epoch>/<stem>_<type>_<axis>[_<field>].<ext>
+https://data.gcmc.hub.yt/data/<set>/<simulation>/<epoch>/<stem>_<type>_<axis>[_<field>].<ext>
 ```
 
 for example:
 
 ```
-https://data.gcmc.hub.yt/fiducial/1to3_b1/0190/fiducial_1to3_b1_hdf5_plt_cnt_0190_proj_z.fits
-https://data.gcmc.hub.yt/fiducial/1to3_b1/0190/fiducial_1to3_b1_hdf5_plt_cnt_0190_proj_z_kT.png
+https://data.gcmc.hub.yt/data/fiducial/1to3_b1/0190/fiducial_1to3_b1_hdf5_plt_cnt_0190_proj_z.fits
+https://data.gcmc.hub.yt/data/fiducial/1to3_b1/0190/fiducial_1to3_b1_hdf5_plt_cnt_0190_proj_z_kT.png
 ```
+
+## Finding Files Without Listing the Bucket
+
+Alongside the data, the bucket publishes a small Parquet index under `metadata/`. It has
+one row per object — which simulation and epoch it belongs to, what it shows, and its
+key — so searching the catalog is one download rather than an exhaustive listing:
+
+```python
+import io, boto3, pandas as pd
+from botocore import UNSIGNED
+from botocore.config import Config
+
+s3 = boto3.client("s3", config=Config(signature_version=UNSIGNED))
+body = s3.get_object(Bucket="BUCKET", Key="metadata/files.parquet")["Body"].read()
+files = pd.read_parquet(io.BytesIO(body))
+
+# every X-ray projection along z, across the whole catalog
+files[(files.image_type == "proj") & (files.axis == "z") & (files.format == "fits")]
+```
+
+`metadata/simulations.parquet` describes each run, and `metadata/fields.parquet` is the
+data dictionary for every image and FITS extension name. There is a worked tutorial in
+[get-to-know-a-dataset.ipynb](https://github.com/jzuhone/cluster_merger_catalog/blob/main/notebooks/get-to-know-a-dataset.ipynb).

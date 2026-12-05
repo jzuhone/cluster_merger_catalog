@@ -82,7 +82,16 @@ def test_tuple_keyed_simulations_keep_their_nested_path():
     assert sim.slug == "non_radiative_1.0005"
     assert sim.filespec_key == "1.0005"
     assert storage.key(sim, "00001", "f.fits") == \
-        "omega500/non_radiative/1.0005/00001/f.fits"
+        "data/omega500/non_radiative/1.0005/00001/f.fits"
+
+
+def test_every_key_sits_under_the_data_prefix():
+    """Top-level prefixes are reserved for data/, metadata/ and a README."""
+    sim_set = SETS["fiducial"]
+    sim = sim_set.sims["1to3_b1"]
+    for key in storage.epoch_keys(sim, "0190", sim_set.filespec):
+        assert key.startswith("data/")
+    assert storage.index_key("files") == "metadata/files.parquet"
 
 
 def test_epoch_keys_cover_every_axis_and_field():
@@ -132,6 +141,64 @@ def test_manifest_reports_sizes():
     assert manifest.epoch_bytes("fiducial", "1to3_b1", "0190") == 2
     assert manifest.set_bytes("fiducial") == 3
     assert storage.format_size(1536) == "1.50 KB"
+
+
+# --- the published index ----------------------------------------------------
+
+def test_the_index_lists_exactly_the_keys_storage_derives():
+    """The index and the website must agree on what exists, to the key."""
+    pytest.importorskip("pyarrow")
+    from gcmc import index
+
+    expected = set()
+    for sim_set in SETS.values():
+        for sim in sim_set.sims.values():
+            for fileno in sim.filenos:
+                expected |= set(storage.epoch_keys(sim, fileno, sim_set.filespec))
+
+    rows = list(index.file_rows(SETS))
+    keys = [row["key"] for row in rows]
+    assert len(keys) == len(set(keys)), "the index has duplicate keys"
+    assert set(keys) == expected
+
+
+def test_index_rows_describe_their_own_key():
+    pytest.importorskip("pyarrow")
+    from gcmc import index
+
+    rows = {row["key"]: row for row in index.file_rows(SETS)}
+    key = ("data/fiducial/1to3_b1/0190/"
+           "fiducial_1to3_b1_hdf5_plt_cnt_0190_proj_z_kT.png")
+    row = rows[key]
+    assert (row["set"], row["simulation"], row["epoch"]) == \
+        ("fiducial", "1to3_b1", "0190")
+    assert (row["image_type"], row["axis"], row["field"], row["format"]) == \
+        ("proj", "z", "kT", "png")
+    # 0190 at a 0.02 Gyr cadence.
+    assert row["time_gyr"] == pytest.approx(3.80)
+    assert row["halo_id"] is None
+
+
+def test_halo_catalogs_carry_an_id_instead_of_a_time():
+    pytest.importorskip("pyarrow")
+    from gcmc import index
+
+    rows = [row for row in index.file_rows(SETS) if row["set"] == "omega500"]
+    assert rows
+    for row in rows:
+        assert row["time_gyr"] is None
+        assert row["halo_id"] == int(row["epoch"])
+
+
+def test_index_tables_build_with_their_declared_schemas():
+    pytest.importorskip("pyarrow")
+    from gcmc import index
+
+    for name in index.TABLES:
+        table = index.build_table(name, SETS)
+        assert table.num_rows > 0, "%s is empty" % name
+    assert index.build_table("simulations", SETS).num_rows == \
+        sum(len(s.sims) for s in SETS.values())
 
 
 # --- build output -----------------------------------------------------------
