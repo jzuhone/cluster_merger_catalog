@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="prose">
+  <h1>The Simulation Data</h1>
+  <p>The following pages provide the data from various simulation investigations.
+     General information about the types of data found in these sets can be found in
+     <a href="{{ base_path }}/description.html">Description of the Data</a>.</p>
+
+  {% for section, names in sections %}
+  <h2>{{ section }}</h2>
+  <div class="card-grid">
+    {% for name in names %}
+    {% set s = sets[name] %}
+    <a class="card" href="{{ base_path }}/{{ name }}/index.html">
+      <h3>{{ s.title }}</h3>
+      <p>{{ s.sims|length }} simulations &middot; {{ s.code }} &middot; {{ s.sim_type }}
+         &middot; {{ s.box_size }} box</p>
+    </a>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</article>
+{% endblock %}

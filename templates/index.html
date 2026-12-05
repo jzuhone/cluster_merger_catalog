@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block page_title %}Galaxy Cluster Merger Catalog{% endblock %}
+{% block content %}
+<article class="prose home">
+  <h1>Galaxy Cluster Merger Catalog</h1>
+  <figure class="hero">
+    <a href="{{ base_path }}/fiducial/1to3_b1/0190.html">
+      <img src="{{ base_path }}/static/images/gcmc_logo.png" width="400" alt="Simulated galaxy cluster merger">
+    </a>
+    <figcaption>
+      Binary cluster merger with
+      <a href="{{ base_path }}/fiducial/1to3_b1/0190.html">mass ratio of 1:3, initial
+      impact parameter of 1 Mpc, at an epoch of 3.8 Gyr.</a>
+      Magenta indicates X-ray emissivity, blue indicates mass density.
+      Image credit Joseph DePasquale (CfA).
+    </figcaption>
+  </figure>
+  {{ content }}
+
+  <h2>Browse the catalog</h2>
+  <div class="card-grid">
+    {% for section, names in sections %}
+      {% for name in names %}
+      <a class="card" href="{{ base_path }}/{{ name }}/index.html">
+        <h3>{{ sets[name].title }}</h3>
+        <p>{{ sets[name].sims|length }} simulations &middot;
+           {{ sets[name].code }} &middot; {{ sets[name].sim_type }}</p>
+      </a>
+      {% endfor %}
+    {% endfor %}
+  </div>
+</article>
+{% endblock %}

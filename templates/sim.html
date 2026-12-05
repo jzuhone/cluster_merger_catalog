@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block breadcrumbs %}
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="{{ base_path }}/simulations.html">Simulations</a> &rsaquo;
+  <a href="{{ base_path }}/{{ set.name }}/index.html">{{ set.title }}</a> &rsaquo;
+  <span>{{ sim.name }}</span>
+</nav>
+{% endblock %}
+{% block content %}
+<article class="prose">
+  <h1>{{ sim.name }}</h1>
+  <p class="muted">{{ set.title }}</p>
+
+  <div class="controls" id="sim-controls" hidden>
+    <div class="control-row">
+      <span class="control-label">Projection axis</span>
+      <div class="axis-buttons" id="axis-buttons" role="group" aria-label="Projection axis"></div>
+    </div>
+    <div class="control-row">
+      <label class="control-label" for="epoch-range">
+        {{ 'Epoch' if sim.cat_type == 'epoch' else 'Halo' }}
+      </label>
+      <button type="button" id="epoch-prev" class="step" aria-label="Previous">&#10094;</button>
+      <input type="range" id="epoch-range" min="0" max="{{ sim.filenos|length - 1 }}"
+             step="1" value="0" aria-describedby="epoch-label">
+      <button type="button" id="epoch-next" class="step" aria-label="Next">&#10095;</button>
+    </div>
+  </div>
+
+  <noscript>
+    <p class="note">This page uses JavaScript to browse
+    {{ 'epochs' if sim.cat_type == 'epoch' else 'halos' }}. All
+    {{ sim.filenos|length }} are listed at the bottom of the page.</p>
+  </noscript>
+
+  <h2 id="epoch-label">{{ labels[0] }}</h2>
+  <a id="epoch-link" class="gallery-link" href="{{ base_path }}/{{ set.name }}/{{ sim.slug }}/{{ sim.filenos[0] }}.html">
+    <div class="gallery">
+      {% for key, field in sim.sname_map.get('proj', {}).items() %}
+      <figure>
+        <figcaption>{{ sim.lname_map['proj'][key] }}</figcaption>
+        <img data-field="{{ field }}" alt="{{ sim.lname_map['proj'][key] }}"
+             loading="lazy" width="450" height="450">
+      </figure>
+      {% endfor %}
+    </div>
+  </a>
+
+  <h2>Download the whole simulation</h2>
+  <p>{{ n_files }} files{% if size %}, {{ size }} total{% endif %}. Rather than a single
+     archive, the catalog publishes a plain list of URLs, which is far more reliable at
+     this size and lets you resume interrupted transfers.</p>
+  <ul>
+    <li><a href="{{ base_path }}/{{ set.name }}/{{ sim.slug }}/files.txt">files.txt</a>
+        &mdash; every download URL for this simulation, one per line</li>
+  </ul>
+  <pre><code>curl -sL {{ site_url }}{{ base_path }}/{{ set.name }}/{{ sim.slug }}/files.txt | xargs -P4 -n1 curl -sfOL
+
+# or, to mirror the directory structure:
+rclone copy gcmc:{{ set.name }}/{{ sim.path_parts|join('/') }} ./{{ sim.slug }}</code></pre>
+
+  <details class="epoch-list">
+    <summary>All {{ sim.filenos|length }}
+      {{ 'epochs' if sim.cat_type == 'epoch' else 'halos' }}</summary>
+    <ul class="columns">
+      {% for fileno in sim.filenos %}
+      <li><a href="{{ base_path }}/{{ set.name }}/{{ sim.slug }}/{{ fileno }}.html">{{ labels[loop.index0] }}</a></li>
+      {% endfor %}
+    </ul>
+  </details>
+</article>
+{% endblock %}
+
+{% block scripts %}
+<script id="sim-data" type="application/json">
+{{ {
+  "dataUrl": data_url,
+  "basePath": base_path,
+  "prefix": set.name ~ "/" ~ sim.path_parts|join("/"),
+  "pageDir": base_path ~ "/" ~ set.name ~ "/" ~ sim.slug,
+  "filespec": js_filespec,
+  "simKey": sim.filespec_key,
+  "epochs": sim.filenos,
+  "labels": labels,
+  "axes": sim.proj_axes,
+}|tojson }}
+</script>
+<script defer src="{{ base_path }}/static/js/sim.js"></script>
+{% endblock %}
